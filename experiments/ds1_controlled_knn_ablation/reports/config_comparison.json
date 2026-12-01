@@ -1,0 +1,48 @@
+{
+ "equality_proof": {
+  "differing_keys": [
+   "ENV.NETWORK.KNN.ENABLED"
+  ],
+  "unexpected_differences": {},
+  "passed": true,
+  "sha256_resolved_without_knn_enabled": {
+   "knn_off": "32545c378994df34a84bc0c9c67fbffbe284ea18e68d35b8eb48dc2d36250ead",
+   "knn_on": "32545c378994df34a84bc0c9c67fbffbe284ea18e68d35b8eb48dc2d36250ead"
+  },
+  "n_keys_compared": 230
+ },
+ "specification_checks": {
+  "all_passed": true,
+  "failed": {},
+  "n_checked": 50
+ },
+ "deliberate_changes_vs_november": {
+  "ENV.NETWORK.KNN.EXPLORATION_IN_POLICY": {
+   "november": true,
+   "canonical": false
+  },
+  "GFN.MODEL.EVALUATION.COMMON_STATES_PATH": {
+   "november": "",
+   "canonical": "/home/claude/abl/ds1_controlled_knn_ablation/configs/common_eval_networks.pkl"
+  },
+  "GFN.MODEL.EVALUATION_FINAL_MLL_REPEATS": {
+   "november": 3,
+   "canonical": 10
+  },
+  "OUTPUT_PATH": {
+   "november": "/srv/scratch1/mmousabeigi/knn_fix_runs/ds1_knn_free_gpu_20261123_093107/20261123_093129_ds1_knn_300",
+   "canonical": ""
+  }
+ },
+ "config_files_sha256": {
+  "ds1_shared": "879d70f8c43aaa86e90ddf18e74136e1ec003205d7ca7833a6eb6c75d865ecad",
+  "ds1_knn_off": "469be84fb2704ba942b8bc7bb1e8a175db843d939bb8099892280bc1b35bd946",
+  "ds1_knn_on": "879d70f8c43aaa86e90ddf18e74136e1ec003205d7ca7833a6eb6c75d865ecad"
+ },
+ "inputs": {
+  "november_config": "/home/claude/abl/ds1_controlled_knn_ablation/reference/november_config.yaml",
+  "seqs": "/home/claude/abl/ds1_controlled_knn_ablation/source/dataset/benchmark_datasets/DS1.pickle",
+  "seqs_sha256": "dbdaed72f67b69058b8f6208dd0ac7e55c89878e88108da08dc3f450b1ae729c"
+ },
+ "effective_learning_rates_note": "USE_LR_SCHEDULER=True with LR_SCHEDULER.TYPE=COSINE_WITH_RESTART overrides LR_MODEL/LR_Z: {'GFN.MODEL.LR_SCHEDULER.COSINE_WITH_RESTART.LR_MIN': [5e-05, 0.005], 'GFN.MODEL.LR_SCHEDULER.COSINE_WITH_RESTART.LR_MAX': [0.0005, 0.05], 'GFN.MODEL.LR_SCHEDULER.COSINE_WITH_RESTART.T0': 10, 'GFN.MODEL.LR_SCHEDULER.COSINE_WITH_RESTART.CYCLE_MULTI': 1.0}"
+}

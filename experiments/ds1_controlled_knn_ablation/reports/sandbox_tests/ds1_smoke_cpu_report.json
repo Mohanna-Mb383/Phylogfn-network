@@ -1,0 +1,333 @@
+{
+ "arms": {
+  "off": {
+   "dir": "/tmp/smk/knn_off",
+   "exists": true,
+   "epochs_completed": 2,
+   "checkpoints": 2,
+   "done": true,
+   "meta": {
+    "seed": 1,
+    "device": "cpu",
+    "torch": "2.5.1+cu124",
+    "cuda": "12.4",
+    "gpu": null,
+    "code_sha256": "61e00790f8808ab4dcca2a974885f6b664476211f074e5abe2b29865e46cc71e",
+    "code_files": 61,
+    "code_root": "/home/claude/abl/ds1_controlled_knn_ablation/source",
+    "config_sha256": "848659e73c8f1f8efc88e289d43a1a532e6e476d6a493cb7304e11cdece211f4",
+    "dataset_sha256": "dbdaed72f67b69058b8f6208dd0ac7e55c89878e88108da08dc3f450b1ae729c",
+    "dataset": "/home/claude/abl/ds1_controlled_knn_ablation/source/dataset/benchmark_datasets/DS1.pickle",
+    "host": "vm",
+    "python": "3.12.3",
+    "numpy": "2.0.2",
+    "cudnn_deterministic": false,
+    "cudnn_benchmark": false,
+    "argv": [
+     "train_net.py",
+     "/tmp/abl_ds1_smoke/ds1_smoke_off.yaml",
+     "/home/claude/abl/ds1_controlled_knn_ablation/source/dataset/benchmark_datasets/DS1.pickle",
+     "/tmp/abl_ds1_smoke/knn_off",
+     "--run-dir",
+     "--quiet",
+     "--device=cpu",
+     "--init-state",
+     "/home/claude/abl/ds1_controlled_knn_ablation/configs/init_state.pt"
+    ],
+    "env": {
+     "PHYLOGFN_EVAL_CHUNK": "16"
+    },
+    "start_time": 1796163641.601658,
+    "init_state": "/home/claude/abl/ds1_controlled_knn_ablation/configs/init_state.pt",
+    "initial_params_sha256": "4d2d726f38d85148533dc56ddebb1c46f5e330614f850dd52612949474bc3716"
+   },
+   "config_yaml_sha256": "848659e73c8f1f8efc88e289d43a1a532e6e476d6a493cb7304e11cdece211f4",
+   "last_epoch": {
+    "temperature": 1.0,
+    "loss_mean": 9385715.5,
+    "log_Z": -12545.6865234375,
+    "mll": -8716.0078125,
+    "pearsonr_common": 0.793772798728851,
+    "pearsonr": -0.22973667765883843,
+    "mean_R": 1.927734375,
+    "sampled_log_score_mean": -9909.992887761116,
+    "edge_at_bound_frac": 0.0,
+    "edge_scale_max": 0.9975293278694153
+   },
+   "last10_mean": {
+    "loss_mean": 4696833.506958008,
+    "mll": -8986.93408203125,
+    "pearsonr_common": 0.7952557498486226,
+    "mean_R": 1.9208984375,
+    "sampled_log_score_mean": -9918.921524969272
+   },
+   "best_mll": {
+    "value": -8716.0078125,
+    "epoch": 1
+   },
+   "rejected_updates": 0,
+   "accepted_updates": 4,
+   "divergence": {
+    "epochs_with_loss_gt_1e6_or_mean_log_score_lt_-1e4": [
+     1
+    ],
+    "count": 1,
+    "first": 1,
+    "max_loss_mean": 9385715.5,
+    "max_loss_epoch": 1
+   },
+   "wall": {
+    "total_h": 0.09734165648619333,
+    "median_epoch_min": 2.9202496945858,
+    "peak_gpu_MB": null
+   },
+   "final_mll": {
+    "values": [
+     -9099.115234375,
+     -9217.35546875
+    ],
+    "seeds": [
+     100003,
+     100004
+    ],
+    "mean": -9158.2353515625,
+    "std_ddof1": 83.60847153564922,
+    "mean_R": 1.93115234375
+   }
+  },
+  "on": {
+   "dir": "/tmp/smk/knn_on",
+   "exists": true,
+   "epochs_completed": 2,
+   "checkpoints": 2,
+   "done": true,
+   "meta": {
+    "seed": 1,
+    "device": "cpu",
+    "torch": "2.5.1+cu124",
+    "cuda": "12.4",
+    "gpu": null,
+    "code_sha256": "61e00790f8808ab4dcca2a974885f6b664476211f074e5abe2b29865e46cc71e",
+    "code_files": 61,
+    "code_root": "/home/claude/abl/ds1_controlled_knn_ablation/source",
+    "config_sha256": "0056d24cdb05876f6f24f9f55e22b3e700d26cedfef72cdb1f34f852630c26cb",
+    "dataset_sha256": "dbdaed72f67b69058b8f6208dd0ac7e55c89878e88108da08dc3f450b1ae729c",
+    "dataset": "/home/claude/abl/ds1_controlled_knn_ablation/source/dataset/benchmark_datasets/DS1.pickle",
+    "host": "vm",
+    "python": "3.12.3",
+    "numpy": "2.0.2",
+    "cudnn_deterministic": false,
+    "cudnn_benchmark": false,
+    "argv": [
+     "train_net.py",
+     "/tmp/abl_ds1_smoke/ds1_smoke_on.yaml",
+     "/home/claude/abl/ds1_controlled_knn_ablation/source/dataset/benchmark_datasets/DS1.pickle",
+     "/tmp/abl_ds1_smoke/knn_on",
+     "--run-dir",
+     "--quiet",
+     "--device=cpu",
+     "--init-state",
+     "/home/claude/abl/ds1_controlled_knn_ablation/configs/init_state.pt"
+    ],
+    "env": {
+     "PHYLOGFN_EVAL_CHUNK": "16"
+    },
+    "start_time": 1796164252.6311946,
+    "init_state": "/home/claude/abl/ds1_controlled_knn_ablation/configs/init_state.pt",
+    "initial_params_sha256": "4d2d726f38d85148533dc56ddebb1c46f5e330614f850dd52612949474bc3716"
+   },
+   "config_yaml_sha256": "0056d24cdb05876f6f24f9f55e22b3e700d26cedfef72cdb1f34f852630c26cb",
+   "last_epoch": {
+    "temperature": 1.0,
+    "loss_mean": 11881941.0,
+    "log_Z": -12193.1103515625,
+    "mll": -8301.873046875,
+    "pearsonr_common": 0.7539610060244493,
+    "pearsonr": 0.9987456054290148,
+    "mean_R": 1.9951171875,
+    "sampled_log_score_mean": -9091.053135440912,
+    "edge_at_bound_frac": 0.0,
+    "edge_scale_max": 1.0049717426300049
+   },
+   "last10_mean": {
+    "loss_mean": 5944068.296264648,
+    "mll": -8220.0078125,
+    "pearsonr_common": 0.7536705069310248,
+    "mean_R": 1.9951171875,
+    "sampled_log_score_mean": -9099.104754771644
+   },
+   "best_mll": {
+    "value": -8138.142578125,
+    "epoch": 0
+   },
+   "rejected_updates": 0,
+   "accepted_updates": 4,
+   "divergence": {
+    "epochs_with_loss_gt_1e6_or_mean_log_score_lt_-1e4": [
+     1
+    ],
+    "count": 1,
+    "first": 1,
+    "max_loss_mean": 11881941.0,
+    "max_loss_epoch": 1
+   },
+   "wall": {
+    "total_h": 0.09239633116457198,
+    "median_epoch_min": 2.771889934937159,
+    "peak_gpu_MB": null
+   },
+   "final_mll": {
+    "values": [
+     -8295.671875,
+     -8178.97314453125
+    ],
+    "seeds": [
+     100003,
+     100004
+    ],
+    "mean": -8237.322509765625,
+    "std_ddof1": 82.51846367031429,
+    "mean_R": 1.99462890625
+   }
+  }
+ },
+ "status": "COMPLETE",
+ "identity": {
+  "code_sha256": {
+   "off": "61e00790f8808ab4dcca2a974885f6b664476211f074e5abe2b29865e46cc71e",
+   "on": "61e00790f8808ab4dcca2a974885f6b664476211f074e5abe2b29865e46cc71e",
+   "identical": true,
+   "missing": false
+  },
+  "dataset_sha256": {
+   "off": "dbdaed72f67b69058b8f6208dd0ac7e55c89878e88108da08dc3f450b1ae729c",
+   "on": "dbdaed72f67b69058b8f6208dd0ac7e55c89878e88108da08dc3f450b1ae729c",
+   "identical": true,
+   "missing": false
+  },
+  "initial_params_sha256": {
+   "off": "4d2d726f38d85148533dc56ddebb1c46f5e330614f850dd52612949474bc3716",
+   "on": "4d2d726f38d85148533dc56ddebb1c46f5e330614f850dd52612949474bc3716",
+   "identical": true,
+   "missing": false
+  },
+  "seed": {
+   "off": 1,
+   "on": 1,
+   "identical": true,
+   "missing": false
+  },
+  "torch": {
+   "off": "2.5.1+cu124",
+   "on": "2.5.1+cu124",
+   "identical": true,
+   "missing": false
+  },
+  "cuda": {
+   "off": "12.4",
+   "on": "12.4",
+   "identical": true,
+   "missing": false
+  },
+  "gpu": {
+   "off": null,
+   "on": null,
+   "identical": true,
+   "missing": false
+  },
+  "host": {
+   "off": "vm",
+   "on": "vm",
+   "identical": true,
+   "missing": false
+  },
+  "python": {
+   "off": "3.12.3",
+   "on": "3.12.3",
+   "identical": true,
+   "missing": false
+  },
+  "numpy": {
+   "off": "2.0.2",
+   "on": "2.0.2",
+   "identical": true,
+   "missing": false
+  },
+  "cudnn_deterministic": {
+   "off": false,
+   "on": false,
+   "identical": true,
+   "missing": false
+  },
+  "cudnn_benchmark": {
+   "off": false,
+   "on": false,
+   "identical": true,
+   "missing": false
+  },
+  "init_state": {
+   "off": "/home/claude/abl/ds1_controlled_knn_ablation/configs/init_state.pt",
+   "on": "/home/claude/abl/ds1_controlled_knn_ablation/configs/init_state.pt",
+   "identical": true,
+   "missing": false
+  },
+  "env": {
+   "off": {
+    "PHYLOGFN_EVAL_CHUNK": "16"
+   },
+   "on": {
+    "PHYLOGFN_EVAL_CHUNK": "16"
+   },
+   "identical": true,
+   "missing": false
+  },
+  "resumes": {
+   "off": [],
+   "on": []
+  },
+  "run_config_differences": {
+   "ENV.NETWORK.KNN.ENABLED": {
+    "off": false,
+    "on": true
+   },
+   "OUTPUT_PATH": {
+    "off": "/tmp/abl_ds1_smoke/knn_off",
+    "on": "/tmp/abl_ds1_smoke/knn_on"
+   }
+  },
+  "run_id_fields_ignored": [
+   "OUTPUT_PATH"
+  ],
+  "run_configs_differ_only_in_knn_enabled": true
+ },
+ "paired_final_mll_delta_on_minus_off": {
+  "per_seed": [
+   803.443359375,
+   1038.38232421875
+  ],
+  "mean": 920.912841796875,
+  "std_ddof1": 166.12693520596352,
+  "n_evaluation_repeats": 2,
+  "all_same_sign": true,
+  "caveat": "ONE training seed per arm. The repeats only measure the Monte-Carlo noise of the MLL estimator for these two trained models; they say nothing about seed-to-seed training variability, so no claim about KNN in general follows from this delta."
+ },
+ "delta_last10_mean_on_minus_off": {
+  "loss_mean": 1247234.7893066406,
+  "mll": 766.92626953125,
+  "pearsonr_common": -0.0415852429175978,
+  "mean_R": 0.07421875,
+  "sampled_log_score_mean": 819.8167701976272
+ },
+ "delta_last_epoch_on_minus_off": {
+  "temperature": 0.0,
+  "loss_mean": 2496225.5,
+  "log_Z": 352.576171875,
+  "mll": 414.134765625,
+  "pearsonr_common": -0.039811792704401716,
+  "pearsonr": 1.2284822830878532,
+  "mean_R": 0.0673828125,
+  "sampled_log_score_mean": 818.9397523202042,
+  "edge_at_bound_frac": 0.0,
+  "edge_scale_max": 0.0074424147605896
+ }
+}

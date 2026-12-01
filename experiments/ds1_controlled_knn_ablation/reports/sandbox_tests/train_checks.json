@@ -1,0 +1,25 @@
+{
+ "off": {
+  "resume_history_identical": true,
+  "resume_checkpoint_identical": true,
+  "resume_final_mll_identical": true,
+  "init_sha": "019d32a46ec508ae03cda3bc82ad654b9a57da1a6b03a78fdabd97b5af490ae9",
+  "accepted": 6,
+  "rejected": 0,
+  "losses_finite": true,
+  "diagnostics_recorded": true,
+  "done": true
+ },
+ "on": {
+  "resume_history_identical": true,
+  "resume_checkpoint_identical": true,
+  "resume_final_mll_identical": true,
+  "init_sha": "019d32a46ec508ae03cda3bc82ad654b9a57da1a6b03a78fdabd97b5af490ae9",
+  "accepted": 6,
+  "rejected": 0,
+  "losses_finite": true,
+  "diagnostics_recorded": true,
+  "done": true
+ },
+ "identical_initial_parameters_both_arms": true
+}
