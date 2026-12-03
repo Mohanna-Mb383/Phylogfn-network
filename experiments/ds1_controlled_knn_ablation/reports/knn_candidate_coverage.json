@@ -1,0 +1,168 @@
+{
+ "trajectories": 100,
+ "states_visited": 2982,
+ "k": 5,
+ "legal_merge_pairs_by_case": {
+  "0": 329367,
+  "2": 31760,
+  "1": 19520,
+  "3": 2088
+ },
+ "candidate_merge_pairs_by_case": {
+  "0": 116603,
+  "2": 14165,
+  "1": 10927,
+  "3": 1891
+ },
+ "candidate_fraction_by_case": {
+  "0": 0.35402150185051934,
+  "2": 0.44600125944584385,
+  "1": 0.5597848360655737,
+  "3": 0.9056513409961686
+ },
+ "candidate_fraction_all_merges": 0.37515774622127585,
+ "states_with_a_legal_closing_merge": 1565,
+ "of_which_no_closing_merge_is_a_candidate": 131,
+ "by_number_of_lineages": {
+  "2": {
+   "legal_pairs": 103,
+   "candidate_pairs": 103,
+   "fraction": 1.0
+  },
+  "3": {
+   "legal_pairs": 302,
+   "candidate_pairs": 302,
+   "fraction": 1.0
+  },
+  "4": {
+   "legal_pairs": 490,
+   "candidate_pairs": 490,
+   "fraction": 1.0
+  },
+  "5": {
+   "legal_pairs": 903,
+   "candidate_pairs": 903,
+   "fraction": 1.0
+  },
+  "6": {
+   "legal_pairs": 1458,
+   "candidate_pairs": 1458,
+   "fraction": 1.0
+  },
+  "7": {
+   "legal_pairs": 2033,
+   "candidate_pairs": 1924,
+   "fraction": 0.9463846532218396
+  },
+  "8": {
+   "legal_pairs": 2654,
+   "candidate_pairs": 2303,
+   "fraction": 0.8677467972871138
+  },
+  "9": {
+   "legal_pairs": 3622,
+   "candidate_pairs": 2862,
+   "fraction": 0.7901711761457758
+  },
+  "10": {
+   "legal_pairs": 4941,
+   "candidate_pairs": 3574,
+   "fraction": 0.7233353572151386
+  },
+  "11": {
+   "legal_pairs": 6386,
+   "candidate_pairs": 4239,
+   "fraction": 0.663795803319762
+  },
+  "12": {
+   "legal_pairs": 7783,
+   "candidate_pairs": 4764,
+   "fraction": 0.6121033020686111
+  },
+  "13": {
+   "legal_pairs": 9197,
+   "candidate_pairs": 5255,
+   "fraction": 0.5713819723822986
+  },
+  "14": {
+   "legal_pairs": 10708,
+   "candidate_pairs": 5680,
+   "fraction": 0.5304445274561076
+  },
+  "15": {
+   "legal_pairs": 11883,
+   "candidate_pairs": 5888,
+   "fraction": 0.49549776992342004
+  },
+  "16": {
+   "legal_pairs": 13386,
+   "candidate_pairs": 6218,
+   "fraction": 0.46451516509786345
+  },
+  "17": {
+   "legal_pairs": 15056,
+   "candidate_pairs": 6588,
+   "fraction": 0.43756641870350693
+  },
+  "18": {
+   "legal_pairs": 16208,
+   "candidate_pairs": 6657,
+   "fraction": 0.41072309970384996
+  },
+  "19": {
+   "legal_pairs": 20018,
+   "candidate_pairs": 7713,
+   "fraction": 0.38530322709561393
+  },
+  "20": {
+   "legal_pairs": 23392,
+   "candidate_pairs": 8533,
+   "fraction": 0.3647828317373461
+  },
+  "21": {
+   "legal_pairs": 25073,
+   "candidate_pairs": 8696,
+   "fraction": 0.34682726438798706
+  },
+  "22": {
+   "legal_pairs": 28526,
+   "candidate_pairs": 9358,
+   "fraction": 0.32805160204725514
+  },
+  "23": {
+   "legal_pairs": 29255,
+   "candidate_pairs": 9119,
+   "fraction": 0.3117074004443685
+  },
+  "24": {
+   "legal_pairs": 29746,
+   "candidate_pairs": 8856,
+   "fraction": 0.2977207019431184
+  },
+  "25": {
+   "legal_pairs": 34739,
+   "candidate_pairs": 9872,
+   "fraction": 0.2841762860185958
+  },
+  "26": {
+   "legal_pairs": 38945,
+   "candidate_pairs": 10504,
+   "fraction": 0.2697136988060085
+  },
+  "27": {
+   "legal_pairs": 41390,
+   "candidate_pairs": 10619,
+   "fraction": 0.2565595554481759
+  },
+  "28": {
+   "legal_pairs": 4138,
+   "candidate_pairs": 1014,
+   "fraction": 0.24504591590140165
+  },
+  "29": {
+   "legal_pairs": 400,
+   "candidate_pairs": 94,
+   "fraction": 0.235
+  }
+ }
+}

@@ -1,0 +1,584 @@
+diff -ru '--exclude=*.pyc' '--exclude=__pycache__' '--exclude=dataset' '--exclude=*.pre_*' '--exclude=*.before_*' /tmp/refsnap/code_snapshot/src/configs/defaults.py source/src/configs/defaults.py
+--- /tmp/refsnap/code_snapshot/src/configs/defaults.py	2026-11-25 16:15:28.000000000 +0000
++++ source/src/configs/defaults.py	2026-12-01 21:33:23.124841561 +0000
+@@ -131,6 +131,7 @@
+ _C.GFN.MODEL.RETICULATION_MODELING = CfgNode()               # samples (log b_hx, logit theta)
+ _C.GFN.MODEL.RETICULATION_MODELING.NB_COMPONENTS = 5
+ _C.GFN.MODEL.RETICULATION_MODELING.THETA_LOGIT_RANGE = 6.0   # logit(theta) mean is squashed into [-6, 6]
++_C.GFN.MODEL.RETICULATION_MODELING.LOG_SCALE_MAX = 20.0   # cap of the raw log-scale before exp (20.0 = repaired fork)
+ _C.GFN.MODEL.RETICULATION_MODELING.HEAD = CfgNode()
+ _C.GFN.MODEL.RETICULATION_MODELING.HEAD.INPUT_SIZE = 256      # [summary ; lineage]
+ _C.GFN.MODEL.RETICULATION_MODELING.HEAD.HIDDEN_SIZE = 256
+@@ -170,6 +171,7 @@
+ _C.GFN.MODEL.EDGES_MODELING.MIXTURE.TYPE = 'NORMAL'  # may try the beta distribution
+ _C.GFN.MODEL.EDGES_MODELING.MIXTURE.EXPR_INDEPENDENT = True  # i.e. diagonal covariance
+ _C.GFN.MODEL.EDGES_MODELING.MIXTURE.USE_SOFT_PLUS = False
++_C.GFN.MODEL.EDGES_MODELING.MIXTURE.LOG_SCALE_MAX = 20.0   # cap of the raw log-scale before exp (20.0 = repaired fork)
+ 
+ _C.GFN.MODEL.EDGES_MODELING.MIXTURE.HEAD = CfgNode()
+ _C.GFN.MODEL.EDGES_MODELING.MIXTURE.HEAD.INPUT_SIZE = 384
+@@ -232,6 +234,10 @@
+ _C.GFN.MODEL.EVALUATION.STATES_GENERATION_METHOD = 'UNIFORM_BINS'
+ _C.GFN.MODEL.EVALUATION.SAME_TREE_STRUCTURE = False
+ _C.GFN.MODEL.EVALUATION.BATCH_SIZE = 128
++# [ablation] pickled list of networks shared by every compared run: an additional Pearson r ('pearsonr_common')
++# is computed on exactly these networks each evaluation (seeded, RNG state restored afterwards); '' = off
++_C.GFN.MODEL.EVALUATION.COMMON_STATES_PATH = ''
++_C.GFN.MODEL.EVALUATION.COMMON_SEED = 12345
+ 
+ _C.GFN.MODEL.USE_LR_SCHEDULER = False
+ _C.GFN.MODEL.LR_SCHEDULER = CfgNode()
+@@ -291,6 +297,14 @@
+ _C.ENV.NETWORK.KNN.MODE = 'EXACT'         # 'EXACT': recompute neighbours every step, O(l^2 d); 'INCREMENTAL': maintained lists, O(l k d)
+ _C.ENV.NETWORK.KNN.EPS_MIN = 1e-3         # floor of the uniform mixture so that P_F keeps full support (proposal: "every valid action keeps a non-zero probability")
+ _C.ENV.NETWORK.KNN.EPS_EVAL = 1e-3        # ε used when sampling from a trained model
++# [ablation] how the EXPLORATION ε (EPS_ANNEALING schedule) acts when k-NN is on:
++#   True  (historical): the schedule value is the mixture weight INSIDE the policy, so TB trains
++#         log[(1-ε_t) P_kNN + ε_t U] with ε_t = 0.5 -> 0.001, while the k-NN-off policy is trained on log softmax
++#         with ε_t used only off-policy  -> the two arms optimise different objectives for ~150 epochs;
++#   False (matched): the policy is (1-EPS_MIN) P_kNN + EPS_MIN U at all times (the same as at evaluation, EPS_EVAL),
++#         and ε_t is applied OFF-POLICY exactly as in the k-NN-off arm (uniform legal action w.p. ε_t, recorded
++#         log P_F = the policy).
++_C.ENV.NETWORK.KNN.EXPLORATION_IN_POLICY = True
+ _C.ENV.REWARD.TYPE = 'LIKELIHOOD'         # 'LIKELIHOOD' | 'PARSIMONY' (softwired) | 'QUARTET' (quartet pseudo-likelihood)
+ _C.ENV.REWARD.SCHEDULE = []               # e.g. [[0, 'PARSIMONY'], [20, 'QUARTET'], [60, 'LIKELIHOOD']] (epoch, reward type)
+ _C.ENV.REWARD.QUARTET_Q = 100             # quartets sampled per reward evaluation
+diff -ru '--exclude=*.pyc' '--exclude=__pycache__' '--exclude=dataset' '--exclude=*.pre_*' '--exclude=*.before_*' /tmp/refsnap/code_snapshot/src/env/phylo_network_env.py source/src/env/phylo_network_env.py
+--- /tmp/refsnap/code_snapshot/src/env/phylo_network_env.py	2026-11-25 16:15:28.000000000 +0000
++++ source/src/env/phylo_network_env.py	2026-12-01 21:34:08.145657080 +0000
+@@ -684,9 +684,15 @@
+             cand[empty] = masks[empty]
+             input_dict['candidate_mask'] = torch.tensor(cand).to(x.device)
+             eps = self.knn_cfg.EPS_EVAL
++            explore = 0.0
+             if random_spec is not None and 'random_action_prob' in random_spec:
+-                eps = random_spec['random_action_prob']
++                if self.knn_cfg.get('EXPLORATION_IN_POLICY', True):
++                    eps = random_spec['random_action_prob']                    # historical: ε_t inside P_F
++                else:
++                    eps = self.knn_cfg.EPS_MIN                                 # matched: fixed policy floor ...
++                    explore = float(random_spec['random_action_prob'])         # ... and ε_t applied off-policy
+             input_dict['eps'] = float(max(eps, self.knn_cfg.EPS_MIN))
++            input_dict['explore_prob'] = explore
+         # λ-conditioned policy: λ of each trajectory
+         if self.lambda_conditioning:
+             input_dict['lambda'] = torch.tensor([s.lambda_r if s.lambda_r is not None else self.lambda_eval for s in states],
+diff -ru '--exclude=*.pyc' '--exclude=__pycache__' '--exclude=dataset' '--exclude=*.pre_*' '--exclude=*.before_*' /tmp/refsnap/code_snapshot/src/gfn/gfn_evaluator_net.py source/src/gfn/gfn_evaluator_net.py
+--- /tmp/refsnap/code_snapshot/src/gfn/gfn_evaluator_net.py	2026-11-25 16:15:28.000000000 +0000
++++ source/src/gfn/gfn_evaluator_net.py	2026-12-01 21:52:18.650354124 +0000
+@@ -9,6 +9,9 @@
+ * Pearson correlation between the sampler's log-probability of a fixed set of networks
+   (estimated by importance sampling over backward paths, eq. S1) and their log-reward.
+ """
++import os
++import contextlib
++import pickle
+ import numpy as np
+ import torch
+ import random
+@@ -27,6 +30,10 @@
+         self.verbose = verbose
+         self.states = states if states is not None else self.generate_initial_states()
+         self.set_lambda(self.env.lambda_eval)
++        # [ablation] fixed networks shared by all compared runs (see defaults: COMMON_STATES_PATH)
++        path = evaluation_cfg.get('COMMON_STATES_PATH', '')
++        self.common_networks = pickle.load(open(path, 'rb')) if path else None
++        self.common_seed = int(evaluation_cfg.get('COMMON_SEED', 12345))
+ 
+     def set_lambda(self, lambda_r):
+         """λ used for evaluation (λ-conditioned policy: sweep it; otherwise it is the fixed LAMBDA_R)"""
+@@ -38,7 +45,12 @@
+         trajs = self.env.sample(self.evaluation_cfg.STATES_NUM, True)
+         return [x.current_state for x in trajs]
+ 
+-    def evaluate_marginal_likelihood(self, traj_size=1024, chunk=256):
++    def evaluate_marginal_likelihood(self, traj_size=1024, chunk=None):
++        # chunk only bounds memory (number of trajectories rolled out at once). Default 256 = historical value; the
++        # PHYLOGFN_EVAL_CHUNK override exists ONLY for low-memory CPU smoke tests and is never set for the real runs.
++        if chunk is None:
++            chunk = int(os.environ.get('PHYLOGFN_EVAL_CHUNK', 256))
++        assert traj_size % chunk == 0, 'traj_size must be a multiple of chunk'
+         with torch.no_grad():
+             lw = []
+             n_ret = []
+@@ -77,9 +89,17 @@
+             mll, extra = self.evaluate_marginal_likelihood(1024)
+             ret['mll'] = mll
+             ret.update(extra)
++        # default: ONE rollout of 256 (historical, bit-identical). PHYLOGFN_EVAL_CHUNK (low-memory CPU smoke only)
++        # splits it; that changes the random stream, so it is never set for the real runs.
++        c = int(os.environ.get('PHYLOGFN_EVAL_CHUNK', 256))
++        assert 256 % c == 0
++        trajs, n_ret = [], []
+         with torch.no_grad():
+-            data, trajs = self.rollout_worker.rollout(self.generator, 256, generate_full_trajectories=True,
+-                                                      lambdas=self._lambdas(256))
++            for _ in range(256 // c):
++                data, tr = self.rollout_worker.rollout(self.generator, c, generate_full_trajectories=True,
++                                                       lambdas=self._lambdas(c))
++                trajs += tr; n_ret.append(data['n_ret'])
++        data = {'n_ret': np.concatenate(n_ret)}
+         states = [t.current_state for t in trajs]
+         scores = [s.log_score for s in states]
+         ret['gfn_samples_result'] = {
+@@ -90,9 +110,48 @@
+         }
+         return ret
+ 
++    def evaluate_common_pearsonr(self, seed_offset=0):
++        """Pearson r on the shared fixed networks; seeded, and every RNG state is restored afterwards so the
++        training random stream is unaffected.  Returns (r, logp, logr)."""
++        if not self.common_networks:
++            return None, [], []
++        logp, logr = [], []
++        trajs_num = self.evaluation_cfg.TRAJECTORIES_PER_STATES
++        with rng_isolated(self.common_seed + seed_offset):
++            for net in self.common_networks:
++                input_actions_set = [self.env.sample_backward_from_network(net)[0] for _ in range(trajs_num)]
++                with torch.no_grad():
++                    data, _ = self.rollout_worker.rollout(self.generator, trajs_num, generate_full_trajectories=False,
++                                                          input_actions_set=input_actions_set, lambdas=self._lambdas(trajs_num))
++                    est = torch.logsumexp(data['log_pf'] - data['log_pb_uniform'], dim=0) - np.log(trajs_num)
++                logp.append(est.item())
++                logr.append(float(data['log_rewards'][0]))
++        return pearsonr(logp, logr)[0], logp, logr
++
++    def seeded_marginal_likelihood(self, seed, traj_size=1024):
++        """evaluate_marginal_likelihood under a fixed seed (RNG state restored afterwards)"""
++        with rng_isolated(seed):
++            return self.evaluate_marginal_likelihood(traj_size)
++
+     def _lambdas(self, b):
+         return [self.lambda_r] * b if self.env.lambda_conditioning else None
+ 
+     def update_states_set(self, states):
+         random.shuffle(states)
+         self.states = states[:self.evaluation_cfg.STATES_NUM]
++
++
++@contextlib.contextmanager
++def rng_isolated(seed):
++    """run a block with python/numpy/torch(/cuda) seeded to `seed`, then restore all previous RNG states"""
++    py, npst, cpu = random.getstate(), np.random.get_state(), torch.get_rng_state()
++    cuda = torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None
++    random.seed(seed); np.random.seed(seed % (2 ** 32)); torch.manual_seed(seed)
++    if torch.cuda.is_available():
++        torch.cuda.manual_seed_all(seed)
++    try:
++        yield
++    finally:
++        random.setstate(py); np.random.set_state(npst); torch.set_rng_state(cpu)
++        if cuda is not None:
++            torch.cuda.set_rng_state_all(cuda)
+diff -ru '--exclude=*.pyc' '--exclude=__pycache__' '--exclude=dataset' '--exclude=*.pre_*' '--exclude=*.before_*' /tmp/refsnap/code_snapshot/src/model/edges_model/continuous/continuous_mixture.py source/src/model/edges_model/continuous/continuous_mixture.py
+--- /tmp/refsnap/code_snapshot/src/model/edges_model/continuous/continuous_mixture.py	2026-11-25 16:15:28.000000000 +0000
++++ source/src/model/edges_model/continuous/continuous_mixture.py	2026-12-01 21:33:55.154944183 +0000
+@@ -28,6 +28,7 @@
+             mixture_cfg.HEAD.OUTPUT_SIZE = self.nb_components * 7  # sampling lr from the joint distribution
+ 
+         self.mixture_cfg = mixture_cfg
++        self.log_scale_max = float(mixture_cfg.get('LOG_SCALE_MAX', 20.0))   # 20.0 = repaired-fork cap
+         self.model = MLP(mixture_cfg.HEAD)
+ 
+     def forward(self, input):
+@@ -45,7 +46,7 @@
+             if self.mixture_cfg.USE_SOFT_PLUS:
+                 var = self.soft_plus(var_) + 0.001
+             else:
+-                var = var_.clamp(max=20.0).exp().clamp_min(1e-3)
++                var = var_.clamp(max=self.log_scale_max).exp().clamp_min(1e-3)
+             dist = MixtureSameFamily(  # gaussian mixture model in 1D
+                 Categorical(logits=mixture_logits),
+                 Normal(mean, var),
+@@ -59,7 +60,7 @@
+             if self.mixture_cfg.USE_SOFT_PLUS:
+                 var = self.soft_plus(var_).reshape(-1, self.nb_components, 2) + 0.001
+             else:
+-                var = var_.clamp(max=20.0).exp().clamp_min(1e-3).reshape(-1, self.nb_components, 2)
++                var = var_.clamp(max=self.log_scale_max).exp().clamp_min(1e-3).reshape(-1, self.nb_components, 2)
+             dist = MixtureSameFamily(
+                 Categorical(logits=mixture_logits),
+                 Independent(Normal(mean, var), 1),
+diff -ru '--exclude=*.pyc' '--exclude=__pycache__' '--exclude=dataset' '--exclude=*.pre_*' '--exclude=*.before_*' /tmp/refsnap/code_snapshot/src/model/edges_model/continuous/network_heads.py source/src/model/edges_model/continuous/network_heads.py
+--- /tmp/refsnap/code_snapshot/src/model/edges_model/continuous/network_heads.py	2026-11-25 16:15:28.000000000 +0000
++++ source/src/model/edges_model/continuous/network_heads.py	2026-12-01 21:33:55.155168529 +0000
+@@ -18,6 +18,50 @@
+ from src.model.mlp import MLP
+ from src.model.edges_model.continuous.continuous_mixture import MixtureGaussianModel
+ 
++# ---------------------------------------------------------------- read-only training diagnostics (no effect on values)
++# Accumulated on the device (no host sync per step) and read once per epoch by train_net.py:
++#   *_n          freshly SAMPLED (not replayed) continuous actions
++#   *_at_bound   of those, how many were clipped onto a box boundary (an atom of the clipped variable)
++#   *_scale_max  largest Gaussian scale produced
++#   *_wide_w     summed mixture weight on components with scale >= 3 (≈ flat over the [-10, 0] box), per row
++WIDE_SCALE = 3.0
++HEAD_STATS = {}
++
++
++def _acc(key, value):
++    v = value.detach().float()
++    if key.endswith('_max'):
++        HEAD_STATS[key] = torch.maximum(HEAD_STATS[key], v) if key in HEAD_STATS else v
++    else:
++        HEAD_STATS[key] = HEAD_STATS[key] + v if key in HEAD_STATS else v
++
++
++def _record(prefix, dist, sampled, at_bound, n_rows):
++    comp = dist.component_distribution
++    scale = comp.base_dist.scale if isinstance(comp, Independent) else comp.scale        # [n, K] or [n, K, 2]
++    w = dist.mixture_distribution.probs                                                 # [n, K]
++    wide = (scale >= WIDE_SCALE)
++    if wide.dim() == 3:
++        wide = wide.any(-1)
++    _acc(prefix + '_scale_max', scale.max() if scale.numel() else torch.zeros((), device=scale.device))
++    _acc(prefix + '_wide_w', (w * wide).sum())
++    _acc(prefix + '_rows', torch.tensor(float(n_rows), device=scale.device))
++    _acc(prefix + '_n', sampled.sum().float())
++    _acc(prefix + '_at_bound', (at_bound & sampled).sum().float())
++
++
++def head_stats_read_and_reset():
++    out = {k: float(v) for k, v in HEAD_STATS.items()}
++    HEAD_STATS.clear()
++    res = {}
++    for p in ('edge', 'ret'):
++        if p + '_rows' in out:
++            res[p + '_scale_max'] = out[p + '_scale_max']
++            res[p + '_wide_weight_mean'] = out[p + '_wide_w'] / max(out[p + '_rows'], 1.0)
++            res[p + '_at_bound_frac'] = out[p + '_at_bound'] / max(out[p + '_n'], 1.0)
++            res[p + '_sampled_n'] = out[p + '_n']
++    return res
++
+ 
+ class MergeEdgeModel(nn.Module):
+ 
+@@ -40,6 +84,7 @@
+             model = self.root_edge_model if mode else self.lr_model
+             dist = model(rep[sel])['dist']
+             log_action = dist.sample().clip(-10, 0)                     # log branch length(s)
++            fresh = torch.ones(log_action.shape[0], dtype=torch.bool, device=dev)
+             if input_edge_actions is not None:
+                 given = input_edge_actions[sel]
+                 if mode:
+@@ -47,7 +92,10 @@
+                 else:
+                     forced = torch.log(given)
+                 has = ~torch.isnan(given[:, 0])
++                fresh = ~has
+                 log_action = torch.where(has.unsqueeze(-1) if not mode else has, forced, log_action)
++            bound = (log_action <= -10) | (log_action >= 0)
++            _record('edge', dist, fresh.unsqueeze(-1).expand_as(bound) if bound.dim() == 2 else fresh, bound, int(sel.sum()))
+             lp = dist.log_prob(log_action)
+             if mode:
+                 lp = lp - log_action                                      # change of variable b = exp(.)
+@@ -67,6 +115,7 @@
+         ret_cfg = copy.deepcopy(ret_cfg)
+         self.K = ret_cfg.NB_COMPONENTS
+         self.logit_range = ret_cfg.THETA_LOGIT_RANGE
++        self.log_scale_max = float(ret_cfg.get('LOG_SCALE_MAX', 20.0))   # 20.0 = repaired-fork cap
+         ret_cfg.HEAD.OUTPUT_SIZE = self.K * 5        # [mix logits K] [means 2K] [log vars 2K]
+         self.model = MLP(ret_cfg.HEAD)
+ 
+@@ -78,7 +127,7 @@
+         mean_b = (torch.tanh(mean[..., 0]) + 1) / 2 * 10 - 10                    # log b in [-10, 0]
+         mean_t = torch.tanh(mean[..., 1]) * self.logit_range                     # logit theta in [-r, r]
+         mean = torch.stack([mean_b, mean_t], dim=-1)
+-        std = out[:, 3 * K:].reshape(-1, K, 2).clamp(max=20.0).exp() + 1e-3
++        std = out[:, 3 * K:].reshape(-1, K, 2).clamp(max=self.log_scale_max).exp() + 1e-3
+         return MixtureSameFamily(Categorical(logits=mix), Independent(Normal(mean, std), 1))
+ 
+     def forward(self, summary_reps, lineage_reps, input_ret_actions=None):
+@@ -87,11 +136,15 @@
+         dist = self.distribution(rep)
+         z = dist.sample()
+         z = torch.stack([z[:, 0].clip(-10, 0), z[:, 1].clip(-self.logit_range - 2, self.logit_range + 2)], dim=1)
++        fresh = torch.ones(z.shape[0], dtype=torch.bool, device=z.device)
++        bound = (z[:, 0] <= -10) | (z[:, 0] >= 0) | (z[:, 1].abs() >= self.logit_range + 2)
+         if input_ret_actions is not None:
+             given = input_ret_actions                                            # [B, 2] = (b_hx, theta)
+             has = ~torch.isnan(given[:, 0])
++            fresh = ~has
+             forced = torch.stack([torch.log(given[:, 0]), torch.logit(given[:, 1].clamp(1e-6, 1 - 1e-6))], dim=1)
+             z = torch.where(has.unsqueeze(-1), forced, z)
++        _record('ret', dist, fresh, bound, z.shape[0])
+         lp = dist.log_prob(z)
+         b_hx = torch.exp(z[:, 0])
+         theta = torch.sigmoid(z[:, 1])
+diff -ru '--exclude=*.pyc' '--exclude=__pycache__' '--exclude=dataset' '--exclude=*.pre_*' '--exclude=*.before_*' /tmp/refsnap/code_snapshot/src/model/network_model/one_step_network_model.py source/src/model/network_model/one_step_network_model.py
+--- /tmp/refsnap/code_snapshot/src/model/network_model/one_step_network_model.py	2026-11-25 16:15:28.000000000 +0000
++++ source/src/model/network_model/one_step_network_model.py	2026-12-01 21:34:08.146471261 +0000
+@@ -188,6 +188,17 @@
+                 a_knn = Categorical(logits=logits).sample()
+                 a_uni = Categorical(logits=log_uniform).sample()
+                 actions = torch.where(use_uniform, a_uni, a_knn)
++                # [ablation, EXPLORATION_IN_POLICY=False] off-policy ε-greedy exploration, the same rule as
++                # self.sample() uses with k-NN off: a uniformly random LEGAL action with probability ε_t; the
++                # recorded log P_F stays the policy's (log_p above).  explore_prob is 0 in the historical mode
++                # and at evaluation, so no extra random numbers are drawn there.
++                explore = float(kwargs.get('explore_prob', 0.0))
++                if explore > 0:
++                    explore_flag = (torch.empty(B).uniform_(0, 1) <= explore).to(logits.device)
++                    if explore_flag.any():
++                        uniform_logits = torch.where(action_mask, torch.zeros_like(logits), torch.full_like(logits, float('-inf')))
++                        a_exp = Categorical(logits=uniform_logits).sample()
++                        actions = torch.where(explore_flag, a_exp, actions)
+         else:
+             actions = self.sample(logits, action_mask, random_spec)
+             log_p = self.logsoftmax(logits)
+diff -ru '--exclude=*.pyc' '--exclude=__pycache__' '--exclude=dataset' '--exclude=*.pre_*' '--exclude=*.before_*' /tmp/refsnap/code_snapshot/train_net.py source/train_net.py
+--- /tmp/refsnap/code_snapshot/train_net.py	2026-11-25 16:15:28.000000000 +0000
++++ source/train_net.py	2026-12-01 22:18:08.840687237 +0000
+@@ -2,7 +2,7 @@
+ Train PhyloGFN-Net (level-1 phylogenetic networks) -- the network counterpart of train.py.
+ 
+ Usage:
+-    train_net.py <cfg_path> <sequences_path> <output_path> [--quiet] [--device=<dev>] [--seed=<s>]
++    train_net.py <cfg_path> <sequences_path> <output_path> [--quiet] [--device=<dev>] [--seed=<s>] [--init-state=<p>] [--run-dir] [--resume]
+ 
+ Options:
+     <cfg_path>          config path (see src/configs/network_cfgs/)
+@@ -11,14 +11,22 @@
+     --device=<dev>      'cuda' or 'cpu' [default: cpu]
+     --seed=<s>          random seed (torch, numpy, random); overrides cfg.SEED [default: -1]
+     --quiet             no progress bar
++    --init-state=<p>    [ablation] load this generator state (strict) before training, then re-seed; optimizer starts fresh
++    --run-dir           [ablation] use <output_path> exactly (no timestamp prefix); refuses a non-empty run unless --resume
++    --resume            [ablation] continue the run in <output_path> after its last completed epoch (needs --run-dir)
+ 
+ Kept from train.py: epsilon-greedy exploration schedule, reward-temperature annealing
+ (with the log Z rescaling trick), replay buffer of best networks, checkpoints, MLL and
+ Pearson-r evaluation.  Removed: DDP / AMP (single device prototype).
+ """
+ import os
++import sys
++import socket
++import json
++import time
+ import random
+ import pickle
++import hashlib
+ import datetime
+ import shutil
+ import numpy as np
+@@ -34,6 +42,7 @@
+ from src.gfn.rollout_worker_net import RolloutWorkerNet
+ from src.gfn.training_data_loader_net import TrainingDataLoaderNet
+ from src.gfn.gfn_evaluator_net import GFNEvaluatorNet
++from src.model.edges_model.continuous.network_heads import head_stats_read_and_reset
+ 
+ 
+ def generate_exploration_spec(exploration_cfg, epoch):
+@@ -70,6 +79,56 @@
+         torch.cuda.manual_seed_all(seed)
+ 
+ 
++def state_dict_sha256(sd):
++    h = hashlib.sha256()
++    for k in sorted(sd):
++        h.update(k.encode())
++        h.update(sd[k].detach().cpu().contiguous().numpy().tobytes())
++    return h.hexdigest()
++
++
++def _atomic(path, write):
++    tmp = path + '.tmp'
++    write(tmp)
++    os.replace(tmp, path)
++
++
++def rng_state():
++    return {'python': random.getstate(), 'numpy': np.random.get_state(), 'torch': torch.get_rng_state(),
++            'cuda': torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None}
++
++
++def set_rng_state(st):
++    random.setstate(st['python']); np.random.set_state(st['numpy']); torch.set_rng_state(st['torch'])
++    if st.get('cuda') is not None and torch.cuda.is_available():
++        torch.cuda.set_rng_state_all(st['cuda'])
++
++
++def _sha256_file(path):
++    h = hashlib.sha256()
++    with open(path, 'rb') as f:
++        for b in iter(lambda: f.read(1 << 20), b''):
++            h.update(b)
++    return h.hexdigest()
++
++
++def run_identity(cfg, sequences_path):
++    """hashes that must be identical between the two arms (code, data) or differ only in KNN.ENABLED (config)"""
++    root = os.path.dirname(os.path.abspath(__file__))
++    files = sorted(os.path.relpath(os.path.join(d, f), root) for d, _, fs in os.walk(root) for f in fs
++                   if f.endswith('.py') and '__pycache__' not in d)
++    code = hashlib.sha256()
++    for f in files:
++        code.update(f.encode()); code.update(_sha256_file(os.path.join(root, f)).encode())
++    return {'code_sha256': code.hexdigest(), 'code_files': len(files), 'code_root': root,
++            'config_sha256': hashlib.sha256(cfg.dump().encode()).hexdigest(),
++            'dataset_sha256': _sha256_file(sequences_path), 'dataset': os.path.abspath(sequences_path),
++            'host': socket.gethostname(), 'python': sys.version.split()[0], 'numpy': np.__version__,
++            'cudnn_deterministic': bool(torch.backends.cudnn.deterministic), 'cudnn_benchmark': bool(torch.backends.cudnn.benchmark),
++            'argv': sys.argv, 'env': {k: v for k, v in os.environ.items() if k.startswith(('PHYLOGFN_', 'CUBLAS_', 'CUDA_VISIBLE'))},
++            'start_time': time.time()}
++
++
+ def reward_type_at(schedule_cfg, default, epoch):
+     """ENV.REWARD.SCHEDULE = [[epoch, type], ...]: the reward type in force at `epoch`"""
+     current = default
+@@ -79,7 +138,7 @@
+     return current
+ 
+ 
+-def train(cfg, sequences_path, output_path, device='cpu', verbose=True):
++def train(cfg, sequences_path, output_path, device='cpu', verbose=True, init_state=None, resume=False):
+     set_seed(cfg.SEED)
+     all_seqs = load_sequences(sequences_path)
+     env = build_env(cfg, all_seqs)
+@@ -88,6 +147,15 @@
+     if reward_schedule:
+         env.set_reward_type(reward_type_at(reward_schedule, cfg.ENV.REWARD.TYPE, 0))
+     generator = build_gfn(cfg, env, device, ddp=False)
++    meta = {'seed': int(cfg.SEED), 'device': str(device), 'torch': torch.__version__, 'cuda': torch.version.cuda,
++            'gpu': torch.cuda.get_device_name(0) if str(device).startswith('cuda') else None}
++    meta.update(run_identity(cfg, sequences_path))
++    if init_state:
++        d = torch.load(init_state, map_location='cpu')
++        generator.load_state_dict(d['generator_state_dict'], strict=True)      # all shared parameters incl. log Z
++        meta['init_state'] = os.path.abspath(init_state)
++        set_seed(cfg.SEED)                    # identical RNG state at the start of training in every arm
++    meta['initial_params_sha256'] = state_dict_sha256(generator.state_dict())
+     rollout_worker = RolloutWorkerNet(env)
+     data_loader = TrainingDataLoaderNet(cfg, env, rollout_worker, os.path.join(output_path, 'best_networks.pt'))
+     evaluator = GFNEvaluatorNet(cfg.GFN.MODEL.EVALUATION, rollout_worker, generator, verbose=verbose)
+@@ -95,8 +163,32 @@
+     training_cfg = cfg.GFN.TRAINING_DATA_LOADER
+     t_cfg = training_cfg.TEMPERATURE_ANNEALING
+     history = []
++    start_epoch = 0
++    state_path = os.path.join(output_path, 'train_state.pt')
++    if resume:
++        ts = torch.load(state_path, map_location='cpu')
++        last = int(ts['epoch'])
++        generator.load(os.path.join(output_path, 'checkpoints', 'checkpoint_%06d.pt' % last), strict=True)
++        history = [r for r in pickle.load(open(os.path.join(output_path, 'history.pkl'), 'rb')) if r['epoch'] <= last]
++        evaluator.states = ts['eval_states']
++        if reward_schedule:
++            env.set_reward_type(ts['reward_type'])
++        env.reward_fn.scale = ts['temperature']
++        set_rng_state(ts['rng'])
++        start_epoch = last + 1
++        saved = ts.get('meta', {})
++        for k in ('code_sha256', 'config_sha256', 'dataset_sha256'):      # never continue a run with other code/config/data
++            if k in saved and saved[k] != meta[k]:
++                raise RuntimeError(f'--resume refused: {k} differs from the interrupted run ({saved[k]} != {meta[k]})')
++        meta = dict(saved or meta, resumed_at_epoch=start_epoch,
++                    resumes=list(saved.get('resumes', [])) + [{'epoch': start_epoch, 'time': time.time(), 'host': meta['host']}])
++        print(f'[resume] continuing after epoch {last} (temperature {env.reward_fn.scale}, log Z {generator.log_Z():.3f})')
++    _atomic(os.path.join(output_path, 'run_meta.json'), lambda t: json.dump(meta, open(t, 'w'), indent=1))
+     monitor = UpdateMonitor(generator, output_path)
+-    for epoch in range(training_cfg.EPOCHS_NUM):
++    for epoch in range(start_epoch, training_cfg.EPOCHS_NUM):
++        t_epoch = time.time()
++        if str(device).startswith('cuda'):
++            torch.cuda.reset_peak_memory_stats()
+         if reward_schedule:
+             # proposal R4: anneal the reward function (PARSIMONY -> QUARTET -> LIKELIHOOD);
+             # the replay buffer scores and log Z refer to the old reward -> re-initialise both at a switch
+@@ -115,6 +207,7 @@
+                 torch.nn.init.constant_(generator._Z, current_log_z / 256)
+                 env.reward_fn.scale = temperature
+         exploration_specs = generate_exploration_spec(training_cfg.EXPLORATION, epoch)
++        head_stats_read_and_reset()                                  # diagnostics of THIS epoch's training samples only
+         iterator = data_loader.build_epoch_iterator(generator, exploration_specs)
+         splits = training_cfg.MINI_BATCH_SPLITS
+         losses = []
+@@ -135,25 +228,53 @@
+             bar.close()
+         if generator.loss != 0:
+             generator.update_model()
+-        generator.save(os.path.join(output_path, 'checkpoints', 'checkpoint_%06d.pt' % epoch))
++        train_s = time.time() - t_epoch
++        head = head_stats_read_and_reset()
++        _atomic(os.path.join(output_path, 'checkpoints', 'checkpoint_%06d.pt' % epoch), generator.save)
+         if data_loader.best_state_batch_size > 0:
+-            pickle.dump(data_loader.best, open(data_loader.best_path, 'wb'))
++            _atomic(data_loader.best_path, lambda t: pickle.dump(data_loader.best, open(t, 'wb')))
+         record = {'epoch': epoch, 'loss_mean': float(np.mean(losses)) if losses else None, 'log_Z': generator.log_Z(),
+-                  'temperature': env.reward_fn.scale}
++                  'temperature': env.reward_fn.scale,
++                  'loss_median': float(np.median(losses)) if losses else None,
++                  'loss_max': float(np.max(losses)) if losses else None,
++                  'lr': [float(g['lr']) for g in generator.opt.param_groups], 'train_wall_s': train_s}
++        record.update(head)
+         if epoch % cfg.GFN.MODEL.EVALUATION.EVALUATION_FREQ == 0:
+             ev = evaluator.evaluate_gfn_quality(True)
+             record.update({'mll': ev['mll'], 'pearsonr': ev['log_pearsonr'], 'mean_R': ev['mean_R'],
+                            'hist_R': ev['hist_R'], 'sampled_log_score_mean': ev['gfn_samples_result']['log_scores_mean']})
+             evaluator.update_states_set(evaluator.states + ev['gfn_samples_result']['states'])
++            if evaluator.common_networks:
++                rc, lpc, lrc = evaluator.evaluate_common_pearsonr()
++                record.update({'pearsonr_common': float(rc), 'common_logp': lpc, 'common_logr': lrc})
+             print(f'Epoch {epoch}: MLL {ev["mll"]:.3f}  PearsonR {ev["log_pearsonr"]:.3f}  '
+-                  f'mean R {ev["mean_R"]:.2f}  R histogram {ev["hist_R"]}')
++                  f'mean R {ev["mean_R"]:.2f}  R histogram {ev["hist_R"]}'
++                  + (f'  PearsonR(common) {record["pearsonr_common"]:.3f}' if 'pearsonr_common' in record else ''))
+         record.update(monitor.end_epoch(epoch))
++        record['epoch_wall_s'] = time.time() - t_epoch
++        record['peak_gpu_MB'] = torch.cuda.max_memory_allocated() / 2 ** 20 if str(device).startswith('cuda') else None
+         history.append(record)
+-        pickle.dump(history, open(os.path.join(output_path, 'history.pkl'), 'wb'))
++        _atomic(os.path.join(output_path, 'history.pkl'), lambda t: pickle.dump(history, open(t, 'wb')))
++        _atomic(state_path, lambda t: torch.save({'epoch': epoch, 'temperature': env.reward_fn.scale,
++                                                 'reward_type': getattr(env, 'reward_type', None), 'rng': rng_state(),
++                                                 'eval_states': evaluator.states, 'meta': meta}, t))
++        _atomic(os.path.join(output_path, 'progress.json'),
++                lambda t: json.dump({'epoch_done': epoch, 'epochs': training_cfg.EPOCHS_NUM, 'time': time.time(),
++                                     'epoch_wall_s': record['epoch_wall_s']}, open(t, 'w')))
++        if os.environ.get('PHYLOGFN_TEST_CRASH_AFTER_EPOCH') == str(epoch):   # tests only: simulate a crash here
++            print(f'[test] simulated crash after epoch {epoch}'); sys.stdout.flush(); os._exit(75)
+     repeats = int(cfg.GFN.MODEL.EVALUATION_FINAL_MLL_REPEATS)
+-    final = [evaluator.evaluate_marginal_likelihood(1024)[0] for _ in range(repeats)]
++    detail = []
++    for i in range(repeats):                                          # identical seeds in every compared run
++        m, extra = evaluator.seeded_marginal_likelihood(seed=int(cfg.SEED) * 100003 + i, traj_size=1024)
++        detail.append(dict(extra, mll=m, seed=int(cfg.SEED) * 100003 + i))
++    final = [d['mll'] for d in detail]
+     print('Final MLL: mean {:.3f} std {:.3f} ({} estimates of 1024 trajectories)'.format(np.mean(final), np.std(final), repeats))
+     pickle.dump(final, open(os.path.join(output_path, 'final_mlls.p'), 'wb'))
++    json.dump(detail, open(os.path.join(output_path, 'final_mlls_detail.json'), 'w'), indent=1)
++    json.dump({'completed_epochs': training_cfg.EPOCHS_NUM, 'final_mll_mean': float(np.mean(final)),
++               'final_mll_std': float(np.std(final, ddof=1)) if len(final) > 1 else 0.0, 'time': time.time()},
++              open(os.path.join(output_path, 'DONE.json'), 'w'), indent=1)
+     return history
+ 
+ 
+@@ -173,10 +294,23 @@
+     if args['--seed'] is not None and int(args['--seed']) >= 0:
+         cfg.SEED = int(args['--seed'])
+     out = args['<output_path>']
+-    parts = out.split(os.path.sep)
+-    parts[-1] = datetime.datetime.now().strftime('%Y%m%d_%H%M%S') + '_' + parts[-1]
+-    out = os.path.sep.join(parts)
++    if args['--run-dir']:
++        out = os.path.abspath(out)
++        has_ckpt = os.path.isdir(os.path.join(out, 'checkpoints')) and os.listdir(os.path.join(out, 'checkpoints'))
++        if args['--resume']:
++            if not os.path.isfile(os.path.join(out, 'train_state.pt')):
++                raise SystemExit('--resume: no train_state.pt in %s' % out)
++        elif has_ckpt:
++            raise SystemExit('%s already contains checkpoints; use --resume or a new directory' % out)
++    else:
++        if args['--resume']:
++            raise SystemExit('--resume requires --run-dir')
++        parts = out.split(os.path.sep)
++        parts[-1] = datetime.datetime.now().strftime('%Y%m%d_%H%M%S') + '_' + parts[-1]
++        out = os.path.sep.join(parts)
+     cfg.OUTPUT_PATH = out
+     os.makedirs(os.path.join(out, 'checkpoints'), exist_ok=True)
+-    cfg.dump(stream=open(os.path.join(out, 'config.yaml'), 'w'))
+-    train(cfg, args['<sequences_path>'], out, device=args['--device'], verbose=not args['--quiet'])
++    if not args['--resume']:
++        cfg.dump(stream=open(os.path.join(out, 'config.yaml'), 'w'))
++    train(cfg, args['<sequences_path>'], out, device=args['--device'], verbose=not args['--quiet'],
++          init_state=args['--init-state'], resume=bool(args['--resume']))

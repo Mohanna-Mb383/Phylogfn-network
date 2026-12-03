@@ -1,0 +1,42 @@
+model hash  ref 4d2d726f38d85148  opt 4d2d726f38d85148
+
+== batch 0 (12 trajectories)
+  discrete actions identical: True | continuous actions max abs 0.000e+00 max rel 0.000e+00
+  action types {'merge': 336, 'ret': 24} | identical
+  merge cases [450, 70, 104, 48] | identical
+  per-step masks/candidates (30 steps, keys ['_empty_candidate_rows', 'action_mask', 'candidate_mask', 'last_step', 'padding_mask']): identical
+  lambdas          max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  log_pb           max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  log_pb_uniform   max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  log_pf           max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  log_rewards      max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  log_scores       max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  n_ret            max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  loss            ref 14588800  rel diff 0.000e+00
+  grad           3861571 entries  max abs 0.000e+00  ||d||/||ref|| 0.000e+00  finite True/True
+  param_delta    4155190 entries  max abs 0.000e+00  ||d||/||ref|| 0.000e+00  finite True/True
+  gaussian params n=3540 nonfinite 0/0  max rel diff over (loc_sum, scale_sum, scale_max, scale_min) 0.000e+00
+  fast_features: hits merge 336 ret 24, misses {}, verify max rel None
+
+== batch 1 (12 trajectories)
+  discrete actions identical: True | continuous actions max abs 0.000e+00 max rel 0.000e+00
+  action types {'merge': 336, 'ret': 24} | identical
+  merge cases [446, 84, 94, 48] | identical
+  per-step masks/candidates (30 steps, keys ['_empty_candidate_rows', 'action_mask', 'candidate_mask', 'last_step', 'padding_mask']): identical
+  lambdas          max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  log_pb           max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  log_pb_uniform   max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  log_pf           max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  log_rewards      max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  log_scores       max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  n_ret            max abs 0.000e+00  max rel 0.000e+00  non-finite pattern equal True
+  loss            ref 10467202  rel diff 0.000e+00
+  grad           3861571 entries  max abs 0.000e+00  ||d||/||ref|| 0.000e+00  finite True/True
+  param_delta    4155190 entries  max abs 0.000e+00  ||d||/||ref|| 0.000e+00  finite True/True
+  gaussian params n=3540 nonfinite 0/0  max rel diff over (loc_sum, scale_sum, scale_max, scale_min) 0.000e+00
+  fast_features: hits merge 672 ret 48, misses {}, verify max rel None
+
+coverage (reference run): {'R0': 0, 'R1': 0, 'R2': 24, 'case0': 896, 'case1': 154, 'case2': 198, 'case3': 96, 'ret': 48, 'stop': 0, 'empty_cand': 0, 'lambda_var': 0, 'replay': 2}
+
+no failures
+EQUIVALENT
