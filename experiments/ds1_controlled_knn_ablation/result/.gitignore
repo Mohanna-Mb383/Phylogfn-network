@@ -1,0 +1,8 @@
+**/checkpoints/
+**/*.pt
+**/*.pth
+**/*.pkl
+**/*.pickle
+**/train_state.pt
+**/training.log
+**/*.log
